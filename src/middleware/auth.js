@@ -6,6 +6,18 @@ function loadJwtConfig(res) {
   res.locals.jwtExpiresIn = process.env.JWT_EXPIRES_IN;
 }
 
+// Temporary in-memory user store (username -> password) until a database is added.
+const users = new Map([
+  ['Luis', 'frijoles'],
+  ['Elvi', 'lentejas'],
+  ['Sofi', 'habas'],
+]);
+
+// Returns true if the username exists and the password matches, false otherwise.
+function checkCredentials(username, password) {
+  return users.has(username) && users.get(username) === password;
+}
+
 // Protects a route: requires a valid "Authorization: Bearer <token>" header.
 // On success the decoded token payload is available as res.locals.user.
 function requireLogin(req, res, next) {
@@ -26,11 +38,15 @@ function requireLogin(req, res, next) {
 }
 
 // Logs a user in and issues a JWT.
-// TODO: add real credential checks; for now it always succeeds.
+// Responds 401 if the username/password pair is not valid.
 function login(req, res) {
   loadJwtConfig(res);
 
-  const username = (req.body && req.body.username) || 'guest';
+  const { username, password } = req.body || {};
+  if (!checkCredentials(username, password)) {
+    return res.status(401).json({ error: 'Invalid username or password' });
+  }
+
   const token = jwt.sign({ sub: username }, res.locals.jwtSecret, {
     expiresIn: res.locals.jwtExpiresIn,
   });
@@ -38,4 +54,4 @@ function login(req, res) {
   res.json({ token, expiresIn: res.locals.jwtExpiresIn });
 }
 
-module.exports = { requireLogin, login };
+module.exports = { requireLogin, login, checkCredentials };
