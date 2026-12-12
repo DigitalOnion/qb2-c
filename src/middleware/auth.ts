@@ -1,13 +1,15 @@
-const jwt = require('jsonwebtoken');
+import jwt, { SignOptions } from 'jsonwebtoken';
+import { NextFunction, Request, Response } from 'express';
 
 // Copy the JWT settings from the environment (.env) into res.locals.
-function loadJwtConfig(res) {
-  res.locals.jwtSecret = process.env.JWT_SECRET;
-  res.locals.jwtExpiresIn = process.env.JWT_EXPIRES_IN;
+// server.ts refuses to start unless both are set, so they are asserted as defined here.
+function loadJwtConfig(res: Response): void {
+  res.locals.jwtSecret = process.env.JWT_SECRET!;
+  res.locals.jwtExpiresIn = process.env.JWT_EXPIRES_IN! as SignOptions['expiresIn'];
 }
 
 // Temporary in-memory user store (domain -> (username -> password)) until a database is added.
-const users = new Map([
+const users = new Map<string, Map<string, string>>([
   ['qb', new Map([
     ['Luis', 'frijoles'],
     ['Elvi', 'lentejas'],
@@ -17,17 +19,17 @@ const users = new Map([
 
 // Returns true if the domain exists, the username exists in that domain and the password matches,
 // false otherwise.
-function checkCredentials(domain, username, password) {
-  if (!users.has(domain)) {
+function checkCredentials(domain: string, username: string, password: string): boolean {
+  const domainUsers = users.get(domain);
+  if (!domainUsers) {
     return false;
   }
-  const domainUsers = users.get(domain);
   return domainUsers.has(username) && domainUsers.get(username) === password;
 }
 
 // Protects a route: requires a valid "Authorization: Bearer <token>" header.
 // On success the decoded token payload is available as res.locals.user.
-function requireLogin(req, res, next) {
+function requireLogin(req: Request, res: Response, next: NextFunction) {
   loadJwtConfig(res);
 
   const header = req.get('Authorization') || '';
@@ -39,7 +41,7 @@ function requireLogin(req, res, next) {
   try {
     res.locals.user = jwt.verify(token, res.locals.jwtSecret);
     next();
-  } catch (err) {
+  } catch {
     res.status(401).json({ error: 'Invalid or expired token' });
   }
 }
@@ -47,7 +49,7 @@ function requireLogin(req, res, next) {
 // Logs a user in and issues a JWT.
 // The domain is the request's hostname.
 // Responds 401 if the domain/username/password combination is not valid.
-function login(req, res) {
+function login(req: Request, res: Response) {
   loadJwtConfig(res);
 
   const domain = req.hostname;
@@ -63,7 +65,7 @@ function login(req, res) {
   res.json({ token, expiresIn: res.locals.jwtExpiresIn });
 }
 
-module.exports = { requireLogin, login, checkCredentials };
+export { requireLogin, login, checkCredentials };
 
 // How to test with curl
 // ---------------------
