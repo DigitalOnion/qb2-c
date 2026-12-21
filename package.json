@@ -1,7 +1,7 @@
 {
-  "name": "qb2-c",
+  "name": "qb-engine",
   "version": "1.0.0",
-  "description": "qb2-c API web service",
+  "description": "qb-engine API web service",
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc",
@@ -13,12 +13,14 @@
   "dependencies": {
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },

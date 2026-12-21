@@ -1,30 +1,12 @@
 import jwt, { SignOptions } from 'jsonwebtoken';
 import { NextFunction, Request, Response } from 'express';
+import { checkCredentials } from './credentials';
 
 // Copy the JWT settings from the environment (.env) into res.locals.
 // server.ts refuses to start unless both are set, so they are asserted as defined here.
 function loadJwtConfig(res: Response): void {
   res.locals.jwtSecret = process.env.JWT_SECRET!;
   res.locals.jwtExpiresIn = process.env.JWT_EXPIRES_IN! as SignOptions['expiresIn'];
-}
-
-// Temporary in-memory user store (domain -> (username -> password)) until a database is added.
-const users = new Map<string, Map<string, string>>([
-  ['qb', new Map([
-    ['Luis', 'frijoles'],
-    ['Elvi', 'lentejas'],
-    ['Sofi', 'habas'],
-  ])],
-]);
-
-// Returns true if the domain exists, the username exists in that domain and the password matches,
-// false otherwise.
-function checkCredentials(domain: string, username: string, password: string): boolean {
-  const domainUsers = users.get(domain);
-  if (!domainUsers) {
-    return false;
-  }
-  return domainUsers.has(username) && domainUsers.get(username) === password;
 }
 
 // Protects a route: requires a valid "Authorization: Bearer <token>" header.
@@ -49,12 +31,21 @@ function requireLogin(req: Request, res: Response, next: NextFunction) {
 // Logs a user in and issues a JWT.
 // The domain is the request's hostname.
 // Responds 401 if the domain/username/password combination is not valid.
-function login(req: Request, res: Response) {
+// Responds 500 if the credentials could not be checked (e.g. the database is unreachable).
+async function login(req: Request, res: Response) {
   loadJwtConfig(res);
 
   const domain = req.hostname;
   const { username, password } = req.body || {};
-  if (!checkCredentials(domain, username, password)) {
+
+  let valid: boolean;
+  try {
+    valid = await checkCredentials(domain, username, password);
+  } catch (err) {
+    console.error('checkCredentials failed:', err);
+    return res.status(500).json({ error: 'Could not check credentials' });
+  }
+  if (!valid) {
     return res.status(401).json({ error: 'Invalid domain, username or password' });
   }
 
@@ -65,7 +56,7 @@ function login(req: Request, res: Response) {
   res.json({ token, expiresIn: res.locals.jwtExpiresIn });
 }
 
-export { requireLogin, login, checkCredentials };
+export { requireLogin, login };
 
 // How to test with curl
 // ---------------------

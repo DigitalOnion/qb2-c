@@ -1,4 +1,4 @@
-# qb2-c
+# qb-engine
 
 Node.js + Express API web service with JWT authentication, written in TypeScript.
 
